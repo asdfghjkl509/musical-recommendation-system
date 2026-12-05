@@ -1,5 +1,7 @@
 # 幕间集 · 中国音乐剧推荐管理系统
 
+**简体中文** | [English](README.en.md)
+
 一个面向音乐剧观众和管理员的剧目推荐与演出管理系统，使用 Java 21、Spring Boot 3.2、Thymeleaf、MyBatis-Plus 和 MySQL。
 
 ## 功能
