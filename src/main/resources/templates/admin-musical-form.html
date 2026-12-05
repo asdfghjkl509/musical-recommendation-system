@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${musical.musicalId == null} ? '添加音乐剧' : '编辑音乐剧'"> — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link">强推管理</a></li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="profile-card" style="max-width:600px;">
+        <h2 style="font-style:italic;color:var(--gold-200);margin-top:0;"
+            th:text="${musical.musicalId == null} ? '新增剧目' : '编辑剧目'">表单</h2>
+
+        <form th:action="@{/admin/musicals/save}" method="post">
+            <input type="hidden" name="musicalId" th:value="${musical.musicalId}">
+
+            <div class="form-group">
+                <label class="form-label">剧目名称 *</label>
+                <input type="text" id="musicalName" name="音乐剧" class="form-input" th:value="${musical.音乐剧}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">简介</label>
+                <textarea id="musicalDesc" name="简介" class="form-textarea" rows="6" th:text="${musical.简介}"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">类型</label>
+                <input type="text" id="musicalType" name="类型" class="form-input" th:value="${musical.类型}"
+                       placeholder="如：悬疑/推理、国风/古装、都市/爱情">
+            </div>
+
+            <!-- AI 自动生成简介区域 -->
+            <div class="ai-desc-section" th:if="${musical.musicalId == null || musical.简介 == null || musical.简介.isEmpty()}">
+                <div class="ai-desc-toggle" onclick="toggleAiDesc()">
+                    🤖 AI 自动生成剧目简介 <span class="ai-toggle-arrow">▼</span>
+                </div>
+                <div class="ai-desc-body hidden" id="aiDescBody">
+                    <p class="text-muted" style="font-size:0.85rem;margin-bottom:0.8rem;">
+                        填写以下基础信息，AI 将为你生成一段适合官网展示的官方简介
+                    </p>
+                    <div class="form-group">
+                        <label class="form-label">题材分类</label>
+                        <input type="text" id="aiType" class="form-input" placeholder="如：悬疑/推理、都市/爱情">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">核心剧情梗概</label>
+                        <textarea id="aiContent" class="form-textarea" rows="3"
+                                  placeholder="简述故事主线、人物关系、关键冲突（不剧透结局）"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">目标受众</label>
+                        <input type="text" id="aiAudience" class="form-input" placeholder="如：年轻女性群体、悬疑爱好者、家庭观众">
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-gold" id="aiGenBtn" onclick="generateDescription()">
+                            🤖 AI 自动生成简介
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" id="aiFillBtn"
+                                style="display:none;" onclick="fillDescription()">
+                            一键填充到简介框
+                        </button>
+                    </div>
+                    <div id="aiDescResult" class="ai-result hidden" style="margin-top:0.8rem;"></div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">保存</button>
+                <a href="/admin/musicals" class="btn btn-outline">取消</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+
+<script>
+function toggleAiDesc() {
+    var body = document.getElementById('aiDescBody');
+    var arrow = document.querySelector('.ai-toggle-arrow');
+    body.classList.toggle('hidden');
+    arrow.textContent = body.classList.contains('hidden') ? '▼' : '▲';
+}
+
+var aiGeneratedDesc = '';
+async function generateDescription() {
+    var name = document.getElementById('musicalName').value.trim();
+    var type = document.getElementById('aiType').value.trim();
+    var content = document.getElementById('aiContent').value.trim();
+    var audience = document.getElementById('aiAudience').value.trim();
+
+    if (!name) { alert('请先填写剧目名称'); return; }
+    if (!type) { alert('请填写题材分类'); return; }
+    if (!content) { alert('请填写核心剧情梗概'); return; }
+
+    var btn = document.getElementById('aiGenBtn');
+    var resultDiv = document.getElementById('aiDescResult');
+    btn.disabled = true;
+    btn.textContent = 'AI 正在生成…';
+    resultDiv.classList.add('hidden');
+
+    try {
+        var formData = new FormData();
+        formData.append('name', name);
+        formData.append('type', type);
+        formData.append('content', content);
+        formData.append('audience', audience || '大众观众');
+        var resp = await fetch('/ai/generate-description', { method: 'POST', body: formData });
+        var data = await resp.json();
+        if (data.success) {
+            aiGeneratedDesc = data.description;
+            resultDiv.innerHTML = '<div class="ai-content">' + aiGeneratedDesc.replace(/\n/g, '<br>') + '</div>';
+            resultDiv.classList.remove('hidden');
+            document.getElementById('aiFillBtn').style.display = 'inline-flex';
+        } else {
+            resultDiv.innerHTML = '<p class="text-muted">' + (data.error || '生成失败') + '</p>';
+            resultDiv.classList.remove('hidden');
+        }
+    } catch(e) {
+        resultDiv.innerHTML = '<p class="text-muted">请求失败，请稍后再试</p>';
+        resultDiv.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 AI 自动生成简介';
+    }
+}
+
+function fillDescription() {
+    if (aiGeneratedDesc) {
+        document.getElementById('musicalDesc').value = aiGeneratedDesc;
+    }
+}
+</script>
+</body>
+</html>

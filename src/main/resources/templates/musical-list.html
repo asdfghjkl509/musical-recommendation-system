@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>剧目库 — 幕间集</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals" class="active">剧目库</a></li>
+            <th:block th:if="${session.role == 'admin'}">
+                <li><a href="/admin/musicals" class="admin-link">后台</a>
+                <li><a href="/admin/sync/review" class="admin-link">演出同步</a></li></li>
+            </th:block>
+            <th:block th:if="${session.userId != null}">
+                <li>
+                    <a href="/notifications">
+                        消息
+                        <span th:if="${unreadCount != null && unreadCount > 0}"
+                              class="nav-notif-badge" th:text="${unreadCount}">0</span>
+                    </a>
+                </li>
+                <li class="dropdown">
+                    <a href="#" class="nav-user" th:text="${session.用户名}">用户</a>
+                    <div class="dropdown-menu">
+                        <a href="/favorites">我的收藏</a>
+                        <a href="/watched">已观看</a>
+                        <a href="/my-reviews">我的评论</a>
+                        <a href="/profile">修改资料</a>
+                        <a href="/change-password">修改密码</a>
+                        <hr class="dropdown-divider">
+                        <a href="/logout">退出登录</a>
+                    </div>
+                </li>
+            </th:block>
+            <th:block th:unless="${session.userId != null}">
+                <li><a href="/login">登录</a></li>
+                <li><a href="/register">注册</a></li>
+            </th:block>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+
+    <!-- ══════════════════════════════════════════════════════════
+         搜索模式 Tab
+         ═══════════════════════════════════════════════════════ -->
+    <div class="search-tabs">
+        <a th:href="@{/musicals(mode=musical)}"
+           class="search-tab" th:classappend="${searchMode == null or searchMode == 'musical'} ? 'active'">◆ 剧目</a>
+        <a th:href="@{/musicals(mode=theater)}"
+           class="search-tab" th:classappend="${searchMode == 'theater'} ? 'active'">🏛 剧场</a>
+        <a th:href="@{/musicals(mode=city)}"
+           class="search-tab" th:classappend="${searchMode == 'city'} ? 'active'">🌍 城市</a>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         搜索表单
+         ═══════════════════════════════════════════════════════ -->
+    <form method="get" action="/musicals" class="search-form">
+        <input type="hidden" name="mode" th:value="${searchMode != null ? searchMode : 'musical'}">
+
+        <!-- 剧目模式 -->
+        <th:block th:if="${searchMode == null or searchMode == 'musical'}">
+            <input type="text" name="keyword" class="form-input search-input-main"
+                   placeholder="搜索剧目名称…" th:value="${keyword}">
+            <select name="type" class="form-select" style="min-width:140px;">
+                <option value="">全部类型</option>
+                <option th:each="t : ${types}" th:value="${t}" th:text="${t}"
+                        th:selected="${selectedType == t}"></option>
+            </select>
+        </th:block>
+
+        <!-- 剧场模式 -->
+        <th:block th:if="${searchMode == 'theater'}">
+            <input type="text" name="keyword" class="form-input search-input-main"
+                   placeholder="输入剧场名称模糊搜索…" th:value="${keyword}">
+        </th:block>
+
+        <!-- 城市模式 -->
+        <th:block th:if="${searchMode == 'city'}">
+            <input type="text" name="keyword" class="form-input search-input-main"
+                   placeholder="输入城市名称…" th:value="${keyword}">
+        </th:block>
+
+        <button type="submit" class="btn btn-gold">搜索</button>
+    </form>
+
+    <!-- ══════════════════════════════════════════════════════════
+         搜索结果 — 剧目模式
+         ═══════════════════════════════════════════════════════ -->
+    <th:block th:if="${searchMode == null or searchMode == 'musical'}">
+        <p class="text-muted mb-4" th:if="${musicals != null}">
+            共 <span th:text="${#lists.size(musicals)}">0</span> 部剧目
+        </p>
+
+        <div th:if="${musicals != null && !musicals.isEmpty()}">
+            <div class="paginated-container" data-page-size="20">
+                <div class="grid-4">
+                    <div th:each="m : ${musicals}" class="card paginated-item">
+                        <div class="card-body">
+                            <h4 class="card-title" th:text="${m.音乐剧}" style="font-size:1rem;">名称</h4>
+                            <span class="badge badge-wine" th:text="${m.类型}" th:if="${m.类型 != null}"></span>
+                            <p class="text-muted mt-2" style="font-size:0.82rem;"
+                               th:text="${#strings.length(m.简介) > 50 ? #strings.substring(m.简介, 0, 50) + '…' : m.简介}"></p>
+                        </div>
+                        <div class="card-footer">
+                            <div class="d-flex gap-1">
+                                <a th:href="@{/musical/{id}(id=${m.musicalId})}" class="btn btn-outline" style="flex:1;">查看详情</a>
+                                <th:block th:if="${session.userId != null}">
+                                    <form method="post" action="/watched/toggle" class="d-inline">
+                                        <input type="hidden" name="musicalId" th:value="${m.musicalId}">
+                                        <button type="submit" class="btn btn-sm"
+                                                th:classappend="${watchedMap != null && watchedMap.get(m.musicalId)} ? 'btn-primary' : 'btn-outline'"
+                                                th:attr="title=${watchedMap != null && watchedMap.get(m.musicalId)} ? '已观看' : '标记已看'">
+                                            <span th:text="${watchedMap != null && watchedMap.get(m.musicalId)} ? '✓' : '○'">○</span>
+                                        </button>
+                                    </form>
+                                </th:block>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:unless="${musicals != null && !musicals.isEmpty()}" class="empty-state">
+            <div class="empty-icon">🎪</div>
+            <p>未找到匹配的剧目，试试其他关键词</p>
+        </div>
+    </th:block>
+
+    <!-- ══════════════════════════════════════════════════════════
+         搜索结果 — 剧场模式
+         ═══════════════════════════════════════════════════════ -->
+    <th:block th:if="${searchMode == 'theater'}">
+        <div th:if="${keyword == null or keyword.isEmpty()}">
+            <div class="empty-state">
+                <div class="empty-icon">🏛</div>
+                <p>输入剧场名称开始搜索</p>
+            </div>
+        </div>
+
+        <div th:if="${keyword != null and !keyword.isEmpty()}">
+            <p class="text-muted mb-4" th:if="${theaters != null}">
+                找到 <span th:text="${#lists.size(theaters)}">0</span> 个剧场
+            </p>
+
+            <div th:if="${theaters != null && !theaters.isEmpty()}">
+                <div th:each="t : ${theaters}" class="theater-result-card">
+                    <div class="theater-result-header">
+                        <div class="theater-result-info">
+                            <h3 class="theater-result-name" th:text="${t.剧场}">剧场名</h3>
+                            <span class="badge badge-gold" th:text="${t.城市}">城市</span>
+                        </div>
+                        <a th:href="@{/city/{name}(name=${t.城市})}" class="btn btn-outline btn-sm">查看城市演出</a>
+                    </div>
+
+                    <th:block th:if="${theaterPerformances != null && theaterPerformances.get(t.theaterId) != null && !theaterPerformances.get(t.theaterId).isEmpty()}">
+                        <div class="theater-perf-title">
+                            <span class="chart-dot"></span> 近期演出
+                            <span class="text-muted" style="font-size:0.8rem;" th:text="'（共' + ${#lists.size(theaterPerformances.get(t.theaterId))} + '场）'"></span>
+                        </div>
+                        <div class="paginated-container" data-page-size="10">
+                            <table class="theater-perf-table">
+                                <thead>
+                                    <tr><th>演出时间</th><th>剧目</th><th>卡司信息</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="p : ${theaterPerformances.get(t.theaterId)}" class="paginated-item">
+                                        <td th:text="${#temporals.format(p.时间, 'yyyy-MM-dd HH:mm')}"></td>
+                                        <td>
+                                            <a th:href="@{/musical/{id}(id=${p.musicalId})}" class="perf-musical-link" th:text="${p.音乐剧名}"></a>
+                                        </td>
+                                        <td th:text="${p.卡司信息}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </th:block>
+                    <div th:unless="${theaterPerformances != null && theaterPerformances.get(t.theaterId) != null && !theaterPerformances.get(t.theaterId).isEmpty()}" class="text-muted" style="padding:0.5rem 0;font-size:0.9rem;">
+                        暂无演出记录
+                    </div>
+                </div>
+            </div>
+
+            <div th:unless="${theaters != null && !theaters.isEmpty()}" class="empty-state">
+                <div class="empty-icon">🏛</div>
+                <p>未找到匹配的剧场</p>
+            </div>
+        </div>
+    </th:block>
+
+    <!-- ══════════════════════════════════════════════════════════
+         搜索结果 — 城市模式
+         ═══════════════════════════════════════════════════════ -->
+    <th:block th:if="${searchMode == 'city'}">
+        <div th:if="${keyword == null or keyword.isEmpty()}">
+            <div class="empty-state">
+                <div class="empty-icon">🌍</div>
+                <p>输入城市名称开始搜索</p>
+            </div>
+        </div>
+
+        <div th:if="${keyword != null and !keyword.isEmpty()}">
+            <!-- 剧院列表 -->
+            <div class="city-search-section" th:if="${cityTheaters != null && !cityTheaters.isEmpty()}">
+                <div class="section-header">
+                    <span class="section-icon">🏛</span>
+                    <h3 th:text="'剧院（' + ${#lists.size(cityTheaters)} + '座）'">剧院</h3>
+                </div>
+                <div class="paginated-container" data-page-size="12">
+                    <div class="grid-4">
+                        <div th:each="t : ${cityTheaters}" class="card paginated-item" style="padding:1rem;">
+                            <h4 class="card-title" th:text="${t.剧场}" style="font-size:1rem;"></h4>
+                            <span class="badge badge-gold" th:text="${t.城市}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 近期上演的音乐剧 -->
+            <div class="city-search-section" th:if="${cityMusicals != null && !cityMusicals.isEmpty()}">
+                <div class="section-header">
+                    <span class="section-icon">🎭</span>
+                    <h3 th:text="'近期上演的剧目（' + ${#lists.size(cityMusicals)} + '部）'">剧目</h3>
+                    <a th:href="@{/city/{name}(name=${keyword})}" class="btn btn-outline btn-sm">查看全部演出日程</a>
+                </div>
+                <div class="paginated-container" data-page-size="20">
+                    <div class="grid-4">
+                        <div th:each="m : ${cityMusicals}" class="card paginated-item">
+                            <div class="card-body">
+                                <h4 class="card-title" th:text="${m.音乐剧}" style="font-size:1rem;">名称</h4>
+                                <span class="badge badge-wine" th:text="${m.类型}" th:if="${m.类型 != null}"></span>
+                                <p class="text-muted mt-2" style="font-size:0.82rem;"
+                                   th:text="${#strings.length(m.简介) > 50 ? #strings.substring(m.简介, 0, 50) + '…' : m.简介}"></p>
+                            </div>
+                            <div class="card-footer">
+                                <div class="d-flex gap-1">
+                                    <a th:href="@{/musical/{id}(id=${m.musicalId})}" class="btn btn-outline" style="flex:1;">查看详情</a>
+                                    <th:block th:if="${session.userId != null}">
+                                        <form method="post" action="/watched/toggle" class="d-inline">
+                                            <input type="hidden" name="musicalId" th:value="${m.musicalId}">
+                                            <button type="submit" class="btn btn-sm"
+                                                    th:classappend="${watchedMap != null && watchedMap.get(m.musicalId)} ? 'btn-primary' : 'btn-outline'">
+                                                <span th:text="${watchedMap != null && watchedMap.get(m.musicalId)} ? '✓' : '○'">○</span>
+                                            </button>
+                                        </form>
+                                    </th:block>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div th:if="${(cityTheaters == null || cityTheaters.isEmpty()) && (cityMusicals == null || cityMusicals.isEmpty())}"
+                 class="empty-state">
+                <div class="empty-icon">🌍</div>
+                <p>未找到该城市的剧院和演出信息</p>
+            </div>
+        </div>
+    </th:block>
+
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+<script src="/js/pagination.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的评论 — 幕间集</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <th:block th:if="${session.role == 'admin'}">
+                <li><a href="/admin/musicals" class="admin-link">后台</a>
+                <li><a href="/admin/sync/review" class="admin-link">演出同步</a></li></li>
+            </th:block>
+            <li>
+                <a href="/notifications">
+                    消息
+                    <span th:if="${unreadCount != null && unreadCount > 0}"
+                          class="nav-notif-badge" th:text="${unreadCount}">0</span>
+                </a>
+            </li>
+            <li class="dropdown">
+                <a href="#" class="nav-user active" th:text="${session.用户名}">用户</a>
+                <div class="dropdown-menu">
+                    <a href="/favorites">我的收藏</a>
+                    <a href="/watched">已观看</a>
+                        <a href="/my-reviews">我的评论</a>
+                    <a href="/profile">修改资料</a>
+                    <a href="/change-password">修改密码</a>
+                    <hr class="dropdown-divider">
+                    <a href="/logout">退出登录</a>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="section-header">
+        <span class="section-icon">💬</span>
+        <h3>我的评论</h3>
+    </div>
+
+    <div th:if="${comments != null && !comments.isEmpty()}">
+        <div th:each="c : ${comments}" class="comment-card">
+            <div class="comment-header">
+                <div>
+                    <span class="badge badge-gold" th:text="${c.音乐剧}">剧目</span>
+                </div>
+                <div class="d-flex gap-2 align-center">
+                    <span class="comment-time" th:text="${#temporals.format(c.创建时间, 'yyyy-MM-dd HH:mm')}"></span>
+                    <a th:href="@{/comment/delete/{id}(id=${c.commentId})}" class="btn btn-danger btn-sm"
+                       onclick="return confirm('确定删除？')">删除</a>
+                </div>
+            </div>
+            <div class="comment-body" th:text="${c.内容}"></div>
+        </div>
+    </div>
+
+    <div th:unless="${comments != null && !comments.isEmpty()}" class="empty-state">
+        <div class="empty-icon">📝</div>
+        <p>还没有发表过评论</p>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+</body>
+</html>

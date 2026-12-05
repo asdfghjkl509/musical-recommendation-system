@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理 — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link active">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link">强推管理</a></li>
+            <li><a href="/admin/corrections" class="admin-link">修改审核</a></li>
+            <li>
+                <a href="/notifications">
+                    消息
+                    <span th:if="${unreadCount != null && unreadCount > 0}"
+                          class="nav-notif-badge" th:text="${unreadCount}">0</span>
+                </a>
+            </li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="d-flex justify-between align-center mb-4">
+        <div class="section-header" style="margin:0;padding:0;border:0;">
+            <span class="section-icon">👥</span>
+            <h3>用户管理</h3>
+            <span class="section-subtitle" th:text="'共 ' + ${totalUsers} + ' 位用户'"></span>
+        </div>
+        <div class="d-flex gap-2 align-center">
+            <form class="search-form" style="margin:0;" method="get" action="/admin/users">
+                <input type="text" name="keyword" class="form-input search-input-main"
+                       th:value="${keyword}" placeholder="搜索用户名/邮箱…">
+                <button type="submit" class="btn btn-outline">搜索</button>
+            </form>
+            <!-- AI 用户群体分析按钮 -->
+            <button class="btn btn-gold" onclick="runAnalytics()" id="analyticsBtn">
+                🤖 AI 用户群体分析
+            </button>
+        </div>
+    </div>
+
+    <!-- AI 分析报告区域 -->
+    <div id="analyticsResult" class="ai-analytics-panel hidden">
+        <div class="analytics-header">
+            <h4>📊 AI 运营分析报告</h4>
+            <button class="modal-close" onclick="closeAnalytics()">✕</button>
+        </div>
+        <div id="analyticsContent" class="ai-content"></div>
+        <div id="analyticsTip" class="analytics-tip hidden"></div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>邮箱</th>
+                    <th>性别</th>
+                    <th>年龄</th>
+                    <th>角色</th>
+                    <th>状态</th>
+                    <th>注册时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="u : ${users}">
+                    <td th:text="${u.userId}">1</td>
+                    <td th:text="${u.用户名}"></td>
+                    <td th:text="${u.邮箱}"></td>
+                    <td th:text="${u.性别}"></td>
+                    <td th:text="${u.年龄}"></td>
+                    <td>
+                        <span class="badge" th:classappend="${u.角色 == 'admin'} ? 'badge-gold' : 'badge-wine'"
+                              th:text="${u.角色 == 'admin'} ? '管理员' : '用户'"></span>
+                    </td>
+                    <td>
+                        <span class="badge" th:classappend="${u.是否锁定 == 1} ? 'badge-danger' : 'badge-success'"
+                              th:text="${u.是否锁定 == 1} ? '已锁定' : '正常'"></span>
+                    </td>
+                    <td class="text-muted" style="font-size:0.82rem;">—</td>
+                    <td class="admin-actions">
+                        <button class="btn btn-outline btn-sm" th:attr="data-userid=${u.userId}"
+                                onclick="showUserDetail(this.getAttribute('data-userid'))">
+                            详情
+                        </button>
+                        <button class="btn btn-danger btn-sm"
+                                th:attr="data-userid=${u.userId},data-locked=${u.是否锁定 == 1 ? 1 : 0}"
+                                th:text="${u.是否锁定 == 1} ? '解锁' : '锁定'"
+                                onclick="toggleLock(this.getAttribute('data-userid'), this.getAttribute('data-locked'))">
+                        </button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 分页 -->
+    <div class="pagination-controls" th:if="${totalPages > 1}">
+        <a th:href="@{/admin/users(page=${currentPage - 1}, keyword=${keyword})}"
+           class="page-btn page-prev" th:classappend="${currentPage <= 1} ? 'disabled' : ''">‹</a>
+        <th:block th:each="p : ${#numbers.sequence(1, totalPages)}">
+            <a th:if="${p >= currentPage - 2 && p <= currentPage + 2}"
+               th:href="@{/admin/users(page=${p}, keyword=${keyword})}"
+               class="page-btn" th:classappend="${p == currentPage} ? 'active' : ''"
+               th:text="${p}"></a>
+        </th:block>
+        <a th:href="@{/admin/users(page=${currentPage + 1}, keyword=${keyword})}"
+           class="page-btn page-next" th:classappend="${currentPage >= totalPages} ? 'disabled' : ''">›</a>
+        <span class="page-info" th:text="'第 ' + ${currentPage} + '/' + ${totalPages} + ' 页'"></span>
+    </div>
+
+    <div th:if="${users == null || users.isEmpty()}" class="empty-state">
+        <div class="empty-icon">👤</div>
+        <p>暂无用户数据</p>
+    </div>
+</div>
+
+<!-- ═══════════════════════ 用户详情弹窗 ═══════════════════════ -->
+<div class="modal-overlay" id="userDetailModal">
+    <div class="modal-card modal-wide">
+        <div class="modal-header">
+            <h3 id="detailTitle">用户详情</h3>
+            <button class="modal-close" onclick="hideUserDetail()">✕</button>
+        </div>
+        <div class="modal-body" id="detailBody">
+            <p class="text-center text-muted">加载中…</p>
+        </div>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+
+<script>
+// ── AI Analytics ─────────────────────────────────
+async function runAnalytics() {
+    var btn = document.getElementById('analyticsBtn');
+    var panel = document.getElementById('analyticsResult');
+    var content = document.getElementById('analyticsContent');
+    var tip = document.getElementById('analyticsTip');
+    btn.disabled = true;
+    btn.textContent = 'AI 正在分析…';
+    panel.classList.remove('hidden');
+
+    try {
+        var resp = await fetch('/ai/user-analytics');
+        var data = await resp.json();
+        if (data.success) {
+            content.innerHTML = data.content.replace(/\n/g, '<br>');
+            // 如果女性用户占比高，显示策略提示
+            if (data.stats && data.stats.femalePercent > 55) {
+                tip.innerHTML = '💡 <strong>策略提示：</strong>当前平台女性用户占比较高（'
+                    + data.stats.femalePercent + '%），建议优先置顶女性向、女性主义题材剧目提升流量。'
+                    + ' <a href="/admin/featured">前往强推管理 →</a>';
+                tip.classList.remove('hidden');
+            }
+        } else {
+            content.innerHTML = '<p class="text-muted">' + (data.error || '分析失败') + '</p>';
+        }
+    } catch(e) {
+        content.innerHTML = '<p class="text-muted">请求失败，请稍后再试</p>';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 AI 用户群体分析';
+    }
+}
+function closeAnalytics() {
+    document.getElementById('analyticsResult').classList.add('hidden');
+}
+
+// ── User Detail Modal ─────────────────────────────
+async function showUserDetail(userId) {
+    document.getElementById('userDetailModal').classList.add('active');
+    document.getElementById('detailBody').innerHTML = '<p class="text-center text-muted">加载中…</p>';
+    try {
+        var resp = await fetch('/admin/users/detail/' + userId);
+        var data = await resp.json();
+        if (data.success) {
+            var u = data.user;
+            var favs = data.favorites || [];
+            var comments = data.comments || [];
+            var watched = data.watched || [];
+            var html = '<div class="detail-grid">';
+            html += '<div><strong>用户名：</strong>' + u.用户名 + '</div>';
+            html += '<div><strong>邮箱：</strong>' + (u.邮箱 || '未填写') + '</div>';
+            html += '<div><strong>性别：</strong>' + (u.性别 || '未知') + '</div>';
+            html += '<div><strong>年龄：</strong>' + (u.年龄 || '未填写') + '</div>';
+            html += '<div><strong>喜好标签：</strong>' + (u.偏好 || '未填写') + '</div>';
+            html += '<div><strong>状态：</strong>' + (u.是否锁定 == 1 ? '已锁定' : '正常') + '</div>';
+            html += '</div>';
+
+            html += '<h5 style="margin-top:1.2rem;">📚 收藏剧目（' + favs.length + '）</h5>';
+            if (favs.length) {
+                html += '<div class="detail-list">';
+                favs.forEach(function(f) {
+                    html += '<span class="detail-tag">' + (f.音乐剧 || '—') + '</span>';
+                });
+                html += '</div>';
+            } else { html += '<p class="text-muted">暂无收藏</p>'; }
+
+            html += '<h5 style="margin-top:1.2rem;">✍️ 评论记录（' + comments.length + '）</h5>';
+            if (comments.length) {
+                comments.forEach(function(c) {
+                    html += '<div class="detail-comment">';
+                    html += '<div class="text-muted" style="font-size:0.8rem;">' + (c.音乐剧 || '—') + '</div>';
+                    html += '<div>' + c.内容 + '</div>';
+                    html += '<button class="btn btn-danger btn-sm" onclick="deleteComment(' + c.commentId + ')">删除评论</button>';
+                    html += '</div>';
+                });
+            } else { html += '<p class="text-muted">暂无评论</p>'; }
+
+            html += '<h5 style="margin-top:1.2rem;">👁️ 已看记录（' + watched.length + '）</h5>';
+            if (watched.length) {
+                html += '<div class="detail-list">';
+                watched.forEach(function(w) {
+                    html += '<span class="detail-tag">' + (w.音乐剧 || '—') + '</span>';
+                });
+                html += '</div>';
+            } else { html += '<p class="text-muted">暂无观看记录</p>'; }
+
+            document.getElementById('detailBody').innerHTML = html;
+        } else {
+            document.getElementById('detailBody').innerHTML = '<p class="text-muted">加载失败</p>';
+        }
+    } catch(e) {
+        document.getElementById('detailBody').innerHTML = '<p class="text-muted">请求失败</p>';
+    }
+}
+function hideUserDetail() {
+    document.getElementById('userDetailModal').classList.remove('active');
+}
+document.getElementById('userDetailModal').addEventListener('click', function(e) {
+    if (e.target === this) hideUserDetail();
+});
+
+// ── Delete Comment ─────────────────────────────────
+async function deleteComment(commentId) {
+    if (!confirm('确定删除这条评论？')) return;
+    var formData = new FormData();
+    try {
+        var resp = await fetch('/admin/users/delete-comment/' + commentId, { method: 'POST' });
+        var data = await resp.json();
+        if (data.success) {
+            alert('评论已删除');
+            // Refresh modal to re-fetch details
+            var userId = document.getElementById('detailTitle').textContent.includes('用户详情') ? null : null;
+            location.reload();
+        } else {
+            alert('删除失败');
+        }
+    } catch(e) {
+        alert('请求失败');
+    }
+}
+
+// ── Toggle Lock ────────────────────────────────────
+async function toggleLock(userId, locked) {
+    var action = (locked == '1') ? '解锁' : '锁定';
+    if (!confirm('确定' + action + '该用户？')) return;
+    try {
+        var resp = await fetch('/admin/users/toggle-lock/' + userId, { method: 'POST' });
+        var data = await resp.json();
+        if (data.success) {
+            alert(data.locked ? '用户已锁定' : '用户已解锁');
+            location.reload();
+        } else {
+            alert('操作失败');
+        }
+    } catch(e) {
+        alert('请求失败');
+    }
+}
+</script>
+</body>
+</html>

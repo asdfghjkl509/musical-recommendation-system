@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${performance.performanceId == null} ? '添加演出' : '编辑演出'"> — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <a href="/admin/performances" class="btn btn-outline btn-sm">← 返回管理</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="profile-card" style="max-width:660px;">
+        <h2 style="font-style:italic;color:var(--gold-200);margin-top:0;"
+            th:text="${performance.performanceId == null} ? '新增演出' : '编辑演出'">表单</h2>
+
+        <form method="post" action="/admin/performances/save">
+            <input type="hidden" name="performanceId" th:value="${performance.performanceId}">
+
+            <div class="form-group">
+                <label class="form-label">音乐剧 *</label>
+                <select name="musicalId" class="form-select" required>
+                    <option value="">请选择</option>
+                    <option th:each="m : ${musicals}" th:value="${m.musicalId}"
+                            th:text="${m.音乐剧}"
+                            th:selected="${performance.musicalId == m.musicalId}"></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">剧院 *</label>
+                <select name="theaterId" class="form-select" required>
+                    <option value="">请选择</option>
+                    <option th:each="t : ${theaters}" th:value="${t.theaterId}"
+                            th:text="${t.剧场} + ' (' + ${t.城市} + ')'"
+                            th:selected="${performance.theaterId == t.theaterId}"></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">演出时间 *</label>
+                <input type="datetime-local" name="timeStr" class="form-input" required
+                       th:value="${performance.时间 != null ? #temporals.format(performance.时间, 'yyyy-MM-dd') + 'T' + #temporals.format(performance.时间, 'HH:mm') : ''}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">卡司信息</label>
+                <textarea name="卡司信息" class="form-textarea" rows="4"
+                          th:text="${performance.卡司信息}"
+                          placeholder="格式：角色名:演员名 角色名:演员名 …"></textarea>
+            </div>
+
+            <p class="text-muted" style="font-size:0.85rem;">💡 新增演出时将自动通知所有收藏该剧目的用户。</p>
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">保存</button>
+                <a href="/admin/performances" class="btn btn-outline">取消</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+</body>
+</html>

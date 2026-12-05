@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的收藏 — 幕间集</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <th:block th:if="${session.role == 'admin'}">
+                <li><a href="/admin/musicals" class="admin-link">后台</a>
+                <li><a href="/admin/sync/review" class="admin-link">演出同步</a></li></li>
+            </th:block>
+            <li>
+                <a href="/notifications">
+                    消息
+                    <span th:if="${unreadCount != null && unreadCount > 0}"
+                          class="nav-notif-badge" th:text="${unreadCount}">0</span>
+                </a>
+            </li>
+            <li class="dropdown">
+                <a href="#" class="nav-user active" th:text="${session.用户名}">用户</a>
+                <div class="dropdown-menu">
+                    <a href="/favorites">我的收藏</a>
+                    <a href="/watched">已观看</a>
+                        <a href="/my-reviews">我的评论</a>
+                    <a href="/profile">修改资料</a>
+                    <a href="/change-password">修改密码</a>
+                    <hr class="dropdown-divider">
+                    <a href="/logout">退出登录</a>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="section-header">
+        <span class="section-icon">♥</span>
+        <h3>我的收藏</h3>
+    </div>
+
+    <div th:if="${favorites != null && !favorites.isEmpty()}">
+        <div th:each="f : ${favorites}" class="fav-row">
+
+            <div class="fav-info">
+                <h5 th:text="${f.音乐剧}">剧目名称</h5>
+                <span class="badge badge-wine" th:text="${f.类型}"></span>
+                <p class="text-muted mt-2" style="font-size:0.85rem;">
+                    收藏于 <span th:text="${#temporals.format(f.收藏时间, 'yyyy-MM-dd HH:mm')}"></span>
+                    <span class="text-gold" th:if="${f.剧目评分 != null}"> · 评分 <strong th:text="${f.剧目评分}"></strong> 分</span>
+                    <span th:unless="${f.剧目评分 != null}"> · 未评分</span>
+                </p>
+            </div>
+            <div class="fav-actions">
+                <a th:href="@{/musical/{id}(id=${f.musicalId})}" class="btn btn-outline btn-sm">详情</a>
+                <form method="post" action="/favorite/update-rating" class="d-flex gap-2 align-center">
+                    <input type="hidden" name="favoriteId" th:value="${f.favoriteId}">
+                    <select name="rating" class="form-select" style="width:80px;padding:0.3rem;">
+                        <option value="">评分</option>
+                        <option value="5">5</option><option value="4">4</option>
+                        <option value="3">3</option><option value="2">2</option><option value="1">1</option>
+                    </select>
+                    <button type="submit" class="btn btn-gold btn-sm">更新</button>
+                </form>
+                <a th:href="@{/favorite/remove/{id}(id=${f.favoriteId})}" class="btn btn-danger btn-sm"
+                   onclick="return confirm('确定取消收藏？')">取消收藏</a>
+            </div>
+        </div>
+
+        <!-- 相似喜好用户同步观看推荐 -->
+        <div class="similar-users-section">
+            <div class="section-header" style="margin-top:2rem;">
+                <span class="section-icon">👥</span>
+                <h3>同好观众都在看</h3>
+                <span class="section-subtitle">— 和你观剧喜好相近的小伙伴，也收藏观看了这些剧目 —</span>
+            </div>
+            <button class="btn btn-outline btn-sm mb-3" id="similarBtn" onclick="loadSimilarRecommend()">
+                🤖 AI 匹配相似用户喜好
+            </button>
+            <div id="similarResult" class="ai-result hidden"></div>
+        </div>
+    </div>
+
+    <div th:unless="${favorites != null && !favorites.isEmpty()}" class="empty-state">
+        <div class="empty-icon">💔</div>
+        <p>还没有收藏任何剧目，去<a href="/musicals">剧目库</a>看看</p>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+
+<script>
+async function loadSimilarRecommend() {
+    var btn = document.getElementById('similarBtn');
+    var resultDiv = document.getElementById('similarResult');
+    btn.disabled = true;
+    btn.textContent = 'AI 正在分析匹配…';
+    resultDiv.classList.add('hidden');
+
+    try {
+        var resp = await fetch('/ai/similar-recommend');
+        var data = await resp.json();
+        if (data.success) {
+            resultDiv.innerHTML = '<div class="ai-content">'
+                + data.content.replace(/\n/g, '<br>') + '</div>';
+            resultDiv.classList.remove('hidden');
+        } else {
+            resultDiv.innerHTML = '<p class="text-muted">' + (data.error || 'AI 匹配服务暂时不可用') + '</p>';
+            resultDiv.classList.remove('hidden');
+        }
+    } catch(e) {
+        resultDiv.innerHTML = '<p class="text-muted">请求失败，请稍后再试</p>';
+        resultDiv.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 AI 匹配相似用户喜好';
+    }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>演出管理 — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link active">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link">强推管理</a></li>
+            <li><a href="/admin/corrections" class="admin-link">修改审核</a></li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="d-flex justify-between align-center mb-4">
+        <div class="section-header" style="margin:0;padding:0;border:0;">
+            <span class="section-icon">📅</span>
+            <h3>演出管理</h3>
+        </div>
+        <a href="/admin/performances/add" class="btn btn-gold">＋ 添加演出</a>
+    </div>
+
+    <div class="paginated-container" data-page-size="15">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr><th>ID</th><th>音乐剧</th><th>时间</th><th>剧院</th><th>城市</th><th>卡司</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${performances}" class="paginated-item">
+                    <td th:text="${p.performanceId}">1</td>
+                    <td th:text="${p.音乐剧名}"></td>
+                    <td th:text="${#temporals.format(p.时间, 'yyyy-MM-dd HH:mm')}"></td>
+                    <td th:text="${p.剧场}"></td>
+                    <td th:text="${p.城市}"></td>
+                    <td th:text="${#strings.length(p.卡司信息) > 30 ? #strings.substring(p.卡司信息, 0, 30) + '…' : p.卡司信息}" style="max-width:200px;"></td>
+                    <td class="admin-actions">
+                        <a th:href="@{/admin/performances/edit/{id}(id=${p.performanceId})}" class="btn btn-outline btn-sm">编辑</a>
+                        <a th:href="@{/admin/performances/delete/{id}(id=${p.performanceId})}" class="btn btn-danger btn-sm"
+                           onclick="return confirm('确定删除？')">删除</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    </div><!-- /.paginated-container -->
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+<script src="/js/pagination.js"></script>
+</body>
+</html>

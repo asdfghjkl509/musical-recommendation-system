@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页强推管理 — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link active">强推管理</a></li>
+            <li><a href="/admin/corrections" class="admin-link">修改审核</a></li>
+            <li>
+                <a href="/notifications">
+                    消息
+                    <span th:if="${unreadCount != null && unreadCount > 0}"
+                          class="nav-notif-badge" th:text="${unreadCount}">0</span>
+                </a>
+            </li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="d-flex justify-between align-center mb-4">
+        <div class="section-header" style="margin:0;padding:0;border:0;">
+            <span class="section-icon">★</span>
+            <h3>首页强推管理</h3>
+            <span class="section-subtitle">— 优先级数值越大越靠前 —</span>
+        </div>
+    </div>
+
+    <!-- 添加新的强推 -->
+    <div class="profile-card" style="max-width:600px;margin:0 0 2rem 0;">
+        <h4 style="margin-top:0;color:var(--gold-400);">新增/编辑强推</h4>
+        <form th:action="@{/admin/featured/save}" method="post">
+            <input type="hidden" name="featuredId" id="editFeaturedId">
+            <div class="form-group">
+                <label class="form-label">强推模式</label>
+                <div class="d-flex gap-3 mb-2">
+                    <label style="cursor:pointer;font-weight:600;">
+                        <input type="radio" name="featuredMode" value="musical" checked onchange="toggleFeaturedMode()"> 推具体剧目
+                    </label>
+                    <label style="cursor:pointer;font-weight:600;">
+                        <input type="radio" name="featuredMode" value="type" onchange="toggleFeaturedMode()"> 推整个类型
+                    </label>
+                </div>
+            </div>
+            <div class="form-group" id="musicalSelect">
+                <label class="form-label">选择剧目</label>
+                <select name="musicalId" id="editMusicalId" class="form-select">
+                    <option value="">— 选择剧目 —</option>
+                    <option th:each="m : ${allMusicals}" th:value="${m.musicalId}"
+                            th:text="${m.音乐剧} + (${m.类型 != null ? ' [' + m.类型 + ']' : ''})"></option>
+                </select>
+            </div>
+            <div class="form-group hidden" id="typeSelect">
+                <label class="form-label">选择类型（将展示该类型下所有剧目）</label>
+                <input type="text" name="强推类型" id="editType" class="form-input"
+                       placeholder="如：悬疑/推理、国风/古装、都市/爱情">
+            </div>
+            <div class="form-group">
+                <label class="form-label">优先级（0-99，越大越靠前）</label>
+                <input type="number" name="priority" id="editPriority" class="form-input"
+                       value="0" min="0" max="99">
+            </div>
+            <div class="form-group">
+                <label class="form-label">推荐原因 / AI策略备注</label>
+                <input type="text" name="reason" id="editReason" class="form-input"
+                       placeholder="如：女性用户占比高，主推女性题材">
+            </div>
+            <!-- 目标用户画像 -->
+            <div class="form-group">
+                <label class="form-label">目标用户画像（留空=面向所有用户）</label>
+                <div class="d-flex gap-3 mb-2">
+                    <span style="font-size:0.85rem;color:var(--text-muted);min-width:40px;">性别：</span>
+                    <label style="cursor:pointer;"><input type="radio" name="目标性别" value="" checked> 不限</label>
+                    <label style="cursor:pointer;"><input type="radio" name="目标性别" value="女"> 女性</label>
+                    <label style="cursor:pointer;"><input type="radio" name="目标性别" value="男"> 男性</label>
+                </div>
+                <div class="d-flex gap-2 align-center">
+                    <span style="font-size:0.85rem;color:var(--text-muted);min-width:40px;">年龄：</span>
+                    <select name="目标年龄段" id="editTargetAge" class="form-select" style="width:auto;">
+                        <option value="">不限</option>
+                        <option value="18岁以下">18岁以下</option>
+                        <option value="18-25岁">18-25岁</option>
+                        <option value="26-35岁">26-35岁</option>
+                        <option value="36-45岁">36-45岁</option>
+                        <option value="46-60岁">46-60岁</option>
+                        <option value="60岁以上">60岁以上</option>
+                    </select>
+                </div>
+            </div>
+            <!-- 置顶开关 -->
+            <div class="form-group">
+                <label class="form-label">
+                    <input type="checkbox" name="是否置顶" value="1" id="editPinned" style="margin-right:6px;">
+                    置顶推荐（勾选后无论用户画像，始终在首页强推最前面展示）
+                </label>
+            </div>
+            <button type="submit" class="btn btn-gold">保存</button>
+        </form>
+    </div>
+
+    <!-- 强推列表 -->
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr><th>置顶</th><th>优先级</th><th>模式</th><th>剧目/类型</th><th>目标画像</th><th>推荐原因</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="fm : ${featuredList}">
+                    <td>
+                        <span class="badge badge-gold" th:if="${fm.是否置顶 == 1}">置顶</span>
+                        <span class="text-muted" th:unless="${fm.是否置顶 == 1}">—</span>
+                    </td>
+                    <td>
+                        <span class="badge badge-gold" th:text="${fm.优先级}">0</span>
+                    </td>
+                    <td>
+                        <span class="badge badge-wine" th:if="${fm.强推类型 != null && !fm.强推类型.isEmpty()}" th:text="'按类型'"></span>
+                        <span class="badge badge-gold" th:unless="${fm.强推类型 != null && !fm.强推类型.isEmpty()}" th:text="'按剧目'"></span>
+                    </td>
+                    <td>
+                        <span th:if="${fm.强推类型 != null && !fm.强推类型.isEmpty()}" th:text="${fm.强推类型}" class="text-gold"></span>
+                        <span th:unless="${fm.强推类型 != null && !fm.强推类型.isEmpty()}" th:text="${fm.音乐剧 != null ? fm.音乐剧 : '—'}"></span>
+                    </td>
+                    <td style="font-size:0.8rem;">
+                        <span th:if="${fm.目标性别 != null && !fm.目标性别.isEmpty()}" th:text="'性别:'+${fm.目标性别}"></span>
+                        <span th:if="${fm.目标年龄段 != null && !fm.目标年龄段.isEmpty()}" th:text="' 年龄:'+${fm.目标年龄段}"></span>
+                        <span th:if="${(fm.目标性别 == null || fm.目标性别.isEmpty()) && (fm.目标年龄段 == null || fm.目标年龄段.isEmpty())}" class="text-muted">全部用户</span>
+                    </td>
+                    <td th:text="${fm.推荐原因}" style="max-width:180px;"></td>
+                    <td>
+                        <span class="badge" th:classappend="${fm.状态 == 'active'} ? 'badge-success' : 'badge-danger'"
+                              th:text="${fm.状态 == 'active'} ? '展示中' : '已下架'"></span>
+                    </td>
+                    <td class="admin-actions">
+                        <button class="btn btn-outline btn-sm"
+                                th:attr="data-featuredid=${fm.featuredId},data-musicalid=${fm.musicalId != null ? fm.musicalId : ''},data-priority=${fm.优先级},data-reason=${fm.推荐原因 != null ? fm.推荐原因 : ''},data-type=${fm.强推类型 != null ? fm.强推类型 : ''},data-pinned=${fm.是否置顶 != null ? fm.是否置顶 : 0},data-gender=${fm.目标性别 != null ? fm.目标性别 : ''},data-age=${fm.目标年龄段 != null ? fm.目标年龄段 : ''}"
+                                onclick="editFeatured(this.getAttribute('data-featuredid'),this.getAttribute('data-musicalid'),this.getAttribute('data-priority'),this.getAttribute('data-reason'),this.getAttribute('data-type'),this.getAttribute('data-pinned'),this.getAttribute('data-gender'),this.getAttribute('data-age'))">编辑</button>
+                        <a th:href="@{/admin/featured/toggle/{id}(id=${fm.featuredId})}"
+                           class="btn btn-outline btn-sm"
+                           th:text="${fm.状态 == 'active'} ? '下架' : '上架'"></a>
+                        <a th:href="@{/admin/featured/delete/{id}(id=${fm.featuredId})}"
+                           class="btn btn-danger btn-sm"
+                           onclick="return confirm('确定删除这条强推？')">删除</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div th:if="${featuredList == null || featuredList.isEmpty()}" class="empty-state">
+        <div class="empty-icon">★</div>
+        <p>还没有设置强推剧目，在上方添加吧</p>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+
+<script>
+function toggleFeaturedMode() {
+    var musicalMode = document.querySelector('input[name="featuredMode"][value="musical"]').checked;
+    document.getElementById('musicalSelect').classList.toggle('hidden', !musicalMode);
+    document.getElementById('typeSelect').classList.toggle('hidden', musicalMode);
+    document.getElementById('editMusicalId').required = musicalMode;
+}
+
+function editFeatured(id, musicalId, priority, reason, typeVal, pinned, gender, age) {
+    document.getElementById('editFeaturedId').value = id;
+    document.getElementById('editPriority').value = priority;
+    document.getElementById('editReason').value = reason || '';
+    document.getElementById('editPinned').checked = (pinned == '1');
+    document.getElementById('editTargetAge').value = age || '';
+    // Set gender radio
+    var genderRadios = document.getElementsByName('目标性别');
+    for (var r of genderRadios) { r.checked = (r.value === (gender || '')); }
+
+    if (typeVal) {
+        document.querySelector('input[name="featuredMode"][value="type"]').checked = true;
+        document.getElementById('editType').value = typeVal;
+        document.getElementById('editMusicalId').value = '';
+    } else {
+        document.querySelector('input[name="featuredMode"][value="musical"]').checked = true;
+        document.getElementById('editMusicalId').value = musicalId;
+        document.getElementById('editType').value = '';
+    }
+    toggleFeaturedMode();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>

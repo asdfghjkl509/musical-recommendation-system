@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>修改审核 — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+</head>
+<body>
+
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link">强推管理</a></li>
+            <li><a href="/admin/sync/review" class="admin-link">演出同步</a></li>
+            <li><a href="/admin/corrections" class="admin-link active">修改审核</a></li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+
+    <div class="section-header">
+        <span class="section-icon">✎</span>
+        <h3>修改建议审核</h3>
+    </div>
+
+    <div th:if="${corrections != null && !corrections.isEmpty()}">
+        <div th:each="c : ${corrections}" class="correction-card">
+            <div class="correction-header">
+                <div>
+                    <span class="badge badge-wine" th:text="${c.修改类型}">类型</span>
+                    <span th:if="${c.状态 == '待审核'}" class="badge" style="background:rgba(200,160,60,0.12);color:var(--text-gold);">待审核</span>
+                    <span th:if="${c.状态 == '已通过'}" class="badge" style="background:rgba(76,175,80,0.1);color:#3a7d3e;">已通过</span>
+                    <span th:if="${c.状态 == '已驳回'}" class="badge" style="background:rgba(196,66,86,0.08);color:#b83a4e;">已驳回</span>
+                </div>
+                <div class="text-muted" style="font-size:0.82rem;">
+                    <a th:href="@{/musical/{id}(id=${c.musicalId})}" th:text="${c.音乐剧名}" style="font-weight:700;"></a>
+                    &nbsp;·&nbsp; <span th:text="${c.用户名}"></span>
+                    &nbsp;·&nbsp; <span th:text="${#temporals.format(c.创建时间, 'MM-dd HH:mm')}"></span>
+                </div>
+            </div>
+            <div class="correction-body">
+                <div class="correction-field" th:if="${c.原始内容 != null and !c.原始内容.isEmpty()}">
+                    <div class="correction-label">原始内容</div>
+                    <div class="correction-text old" th:text="${c.原始内容}"></div>
+                </div>
+                <div class="correction-field">
+                    <div class="correction-label">修改后内容</div>
+                    <div class="correction-text new" th:text="${c.修改后内容}"></div>
+                </div>
+                <div class="correction-field" th:if="${c.管理员备注 != null and !c.管理员备注.isEmpty()}">
+                    <div class="correction-label">管理员备注</div>
+                    <div class="correction-text" style="color:#b83a4e;" th:text="${c.管理员备注}"></div>
+                </div>
+            </div>
+            <div class="correction-actions" th:if="${c.状态 == '待审核'}">
+                <form method="post" action="/admin/corrections/approve" class="d-inline">
+                    <input type="hidden" name="id" th:value="${c.correctionId}">
+                    <button type="submit" class="btn btn-primary btn-sm">✓ 通过</button>
+                </form>
+                <form method="post" action="/admin/corrections/reject" class="d-inline d-flex gap-2 align-center">
+                    <input type="hidden" name="id" th:value="${c.correctionId}">
+                    <input type="text" name="管理员备注" class="form-input" style="width:200px;"
+                           placeholder="驳回原因…" required>
+                    <button type="submit" class="btn btn-danger btn-sm">✗ 驳回</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div th:unless="${corrections != null && !corrections.isEmpty()}" class="empty-state">
+        <div class="empty-icon">✎</div>
+        <p>暂无修改建议</p>
+    </div>
+</div>
+
+<footer class="footer">
+    <div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div>
+</footer>
+</body>
+</html>

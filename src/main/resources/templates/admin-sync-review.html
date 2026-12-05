@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>演出同步 — 幕间集后台</title>
+    <link rel="stylesheet" href="/css/theater.css">
+    <style>
+        .new-row { background: rgba(212,175,55,0.04); }
+        .is-new-badge { background: rgba(139,42,66,0.08); color: var(--wine-500); padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; display: inline-block; }
+        .matched-name { font-size: 0.82rem; }
+    </style>
+</head>
+<body>
+<nav class="navbar-theater">
+    <div class="container">
+        <a class="brand" href="/">幕间集</a>
+        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+        <ul class="nav-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/musicals">剧目库</a></li>
+            <li><a href="/admin/musicals" class="admin-link">音乐剧管理</a></li>
+            <li><a href="/admin/performances" class="admin-link">演出管理</a></li>
+            <li><a href="/admin/users" class="admin-link">用户管理</a></li>
+            <li><a href="/admin/featured" class="admin-link">强推管理</a></li>
+            <li><a href="/admin/sync/review" class="admin-link active">演出同步</a></li>
+            <li><a href="/logout">退出</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div th:if="${msg}" class="alert alert-success" th:text="${msg}"></div>
+    <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+    <div class="d-flex justify-between align-center mb-4">
+        <div class="section-header" style="margin:0;padding:0;border:0;">
+            <span class="section-icon">📡</span><h3>演出同步</h3>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/admin/sync" class="btn btn-gold">从最新日期同步</a>
+            <a href="/admin/sync/clear" class="btn btn-outline btn-sm" onclick="return confirm('确定清空列表？')">清空</a>
+        </div>
+    </div>
+
+    <div th:if="${shows == null || shows.isEmpty()}">
+        <div class="empty-state"><div class="empty-icon">📡</div>
+            <p>暂无数据，点击「从最新日期同步」获取近期演出</p></div>
+    </div>
+
+    <div th:if="${shows != null && !shows.isEmpty()}">
+        <p class="text-muted mb-2">
+            共 <span th:text="${#lists.size(shows)}"></span> 条记录，系统已自动匹配已有剧目
+        </p>
+
+        <form method="post" action="/admin/sync/approve" id="syncForm">
+            <!-- Batch buttons at TOP -->
+            <div class="d-flex gap-2 mb-3">
+                <button type="submit" class="btn btn-primary btn-lg">批量导入已选条目</button>
+                <button type="button" class="btn btn-outline btn-sm"
+                        onclick="document.querySelectorAll('#syncForm tbody input[type=checkbox]').forEach(c=>c.checked=!c.checked)">全选/反选</button>
+            </div>
+
+            <div class="table-wrapper"><table>
+                <thead><tr>
+                    <th style="width:30px;">✓</th>
+                    <th>日期</th><th>音乐剧</th><th>匹配结果</th>
+                    <th>剧院</th><th>城市</th><th>时间</th>
+                    <th>卡司</th><th style="width:260px;">简介（仅新增需要）</th><th>类型</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="s,stat : ${shows}" th:classappend="${s.isNew} ? 'new-row' : ''">
+                        <td><input type="checkbox" name="approveIdx" th:value="${stat.index}" checked></td>
+                        <td th:text="${s.date}"></td>
+                        <td th:text="${s.musicalName}"></td>
+                        <td>
+                            <span th:if="${s.matchedId != null}" class="matched-name" th:text="${s.matchedName}"></span>
+                            <span th:unless="${s.matchedId != null}" class="is-new-badge">● 新剧目</span>
+                        </td>
+                        <td th:text="${s.theatreName}"></td>
+                        <td th:text="${s.city}"></td>
+                        <td th:text="${s.time}"></td>
+                        <td th:text="${s.castStr}" style="max-width:200px;font-size:0.82rem;"></td>
+                        <td>
+                            <textarea th:name="'newDesc['+${stat.index}+']'"
+                                      class="form-input" rows="2" style="width:240px;font-size:0.82rem;"
+                                      th:disabled="${!s.isNew}"
+                                      th:placeholder="${s.isNew} ? '请输入新剧目简介…' : '已有剧目，无需填写'"></textarea>
+                        </td>
+                        <td>
+                            <input th:name="'newType['+${stat.index}+']'" class="form-input"
+                                   style="width:100px;font-size:0.82rem;"
+                                   th:disabled="${!s.isNew}"
+                                   th:placeholder="${s.isNew} ? '类型' : ''">
+                        </td>
+                    </tr>
+                </tbody>
+            </table></div>
+
+            <!-- Batch buttons at BOTTOM -->
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary btn-lg">批量导入已选条目</button>
+                <a href="/admin/performances" class="btn btn-outline">返回演出管理</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<footer class="footer"><div class="container"><p>&copy; 2026 幕间集 · 音乐剧推荐系统</p></div></footer>
+</body>
+</html>
